@@ -18,6 +18,7 @@ enum class AlarmLevel {
 /** Sensor snapshot from `<root>/telemetry`. */
 data class Telemetry(
     val timestamp: Long = 0,
+    val receivedAt: Long = 0,
     val temperatureC: Float? = null,
     val smokePpm: Float = 0f,
     val smokeRaw: Int = 0,

@@ -131,7 +131,7 @@ class MqttManager {
             val payload = message.payload.toString(Charsets.UTF_8)
             when (topic) {
                 currentConfig.topics.telemetry -> PayloadCodec.telemetry(payload)?.let {
-                    _telemetry.value = it
+                    _telemetry.value = it.copy(receivedAt = System.currentTimeMillis())
                 }
 
                 currentConfig.topics.alarmEvent -> PayloadCodec.alarmEvent(payload)?.let {

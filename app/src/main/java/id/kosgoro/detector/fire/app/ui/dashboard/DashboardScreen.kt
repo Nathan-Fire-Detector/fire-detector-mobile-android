@@ -13,16 +13,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,7 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.kosgoro.detector.fire.app.domain.model.AlarmLevel
 import id.kosgoro.detector.fire.app.domain.model.ConnectionState
+import id.kosgoro.detector.fire.app.domain.model.Telemetry
 import id.kosgoro.detector.fire.app.ui.settings.SettingsDialog
+import kotlinx.coroutines.delay
 
 @Composable
 fun DashboardScreen(
@@ -69,6 +72,7 @@ fun DashboardScreen(
             )
 
             AlarmBanner(state.alarm)
+            LastUpdate(state.telemetry)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MetricCard("Temperature", temperatureLabel(state), Modifier.weight(1f))
@@ -139,6 +143,32 @@ private fun AlarmBanner(level: AlarmLevel) {
 }
 
 @Composable
+private fun LastUpdate(telemetry: Telemetry?) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    val receivedAt = telemetry?.receivedAt ?: 0L
+    val ageSeconds = if (receivedAt > 0) ((now - receivedAt) / 1_000).coerceAtLeast(0) else null
+    val stale = ageSeconds == null || ageSeconds > 15
+    val text = when {
+        ageSeconds == null -> "Waiting for device data…"
+        stale -> "Updated ${ageSeconds}s ago · stale"
+        else -> "Updated ${ageSeconds}s ago"
+    }
+
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (stale) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier) {
         Column(Modifier.padding(12.dp)) {
@@ -165,7 +195,12 @@ private fun FanCard(state: DashboardUiState, onFanChange: (Boolean) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = state.fanOn, onCheckedChange = onFanChange)
+            Button(
+                onClick = { onFanChange(!state.fanOn) },
+                enabled = state.connection == ConnectionState.CONNECTED,
+            ) {
+                Text(if (state.fanOn) "Turn OFF" else "Turn ON")
+            }
         }
     }
 }

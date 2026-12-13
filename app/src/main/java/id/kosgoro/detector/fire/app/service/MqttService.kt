@@ -48,9 +48,15 @@ class MqttService : Service() {
         }
 
         scope.launch {
+            // QoS 1 can deliver duplicates: notify once per alarm level change.
+            var lastNotifiedLevel: AlarmLevel? = null
             container.mqttManager.alarmEvents.collect { event ->
-                if (event.level != AlarmLevel.NORMAL) {
-                    notifications.showAlarm(event)
+                when {
+                    event.level == AlarmLevel.NORMAL -> lastNotifiedLevel = null
+                    event.level != lastNotifiedLevel -> {
+                        lastNotifiedLevel = event.level
+                        notifications.showAlarm(event)
+                    }
                 }
             }
         }
